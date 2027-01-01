@@ -94,7 +94,7 @@ draw();
 const dialog=$('#item'),quantity=$('#quantity'),note=$('#note');
 const shareBtn=$('#send-file'),chat=$('#chat'),savePhoto=$('#download'),hint=$('#details-hint');
 const copyBtn=$('#copy-text'),copyText=$('#copy-field');
-let selected,mode,file,requestId=0,sharing=false;
+let selected,mode,file,requestId=0,sharing=false,shareState='loading';
 // Options describe a customer's request, not the store's current inventory.
 const measure=(name,values,unit)=>({name,values:values.map(value=>value+' '+unit)});
 const mm=(name,...values)=>measure(name,values,'mm');
@@ -174,6 +174,9 @@ function message(){
   if(note.value.trim()) lines.push('Details: '+note.value.trim());
   return lines.join('\n');
 }
+function shareLabel(){
+  return shareState==='loading'?'Preparing photo…':mode==='negotiate'?'Negotiate on WhatsApp':'Buy on WhatsApp';
+}
 function update(){
   const ok=quantity.checkValidity();
   $('#less').disabled=Number(quantity.value)<=1;
@@ -184,6 +187,7 @@ function update(){
   copyBtn.disabled=!ok;
   copyText.hidden=true;
   $('#copy-text span').textContent='Copy message';
+  $('#send-file span').textContent=shareLabel();
   $('#details-label').textContent=mode==='negotiate'?'Size or your offer (optional)':
     'Custom size or notes (optional)';
 }
@@ -204,9 +208,10 @@ chat.onclick=e=>{if(!quantity.reportValidity())e.preventDefault()};
 $$('.intent button').forEach(el=>el.onclick=()=>setMode(el.dataset.mode));
 
 function controls(state,description){
+  shareState=state;
   shareBtn.hidden=state==='manual';
   shareBtn.disabled=state!=='ready'||!quantity.checkValidity()||sharing;
-  $('#send-file span').textContent=state==='loading'?'Preparing photo…':'Share photo & message';
+  $('#send-file span').textContent=shareLabel();
   $('#delivery').classList.toggle('manual',state==='manual');
   $('#download span').textContent=state==='manual'?'Save product photo':'Save photo';
   hint.textContent=description;

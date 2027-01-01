@@ -18,6 +18,7 @@ async function exercise(name,source){
    assert.equal(t.savePhoto.download,id+'.jpg');
    await settle();
    assert(!t.shareBtn.disabled&&!t.shareBtn.hidden);
+   assert.equal(dom('#send-file span').textContent,op==='buy'?'Buy on WhatsApp':'Negotiate on WhatsApp');
    t.step(6); t.note.value='Blue & red – 10 ft (₹250)';t.update();
    const before=calls.length;
    await t.shareBtn.onclick();
@@ -35,6 +36,11 @@ async function exercise(name,source){
    assert(payload.text.includes(op==='buy'?'I would like to buy':'best price'));
    assert(!/https?:|Product photo:/.test(payload.text));
    const u=new URL(t.chat.href);assert.equal(u.pathname,'/916203017653');assert.equal(u.searchParams.get('text'),payload.text);
+   const other=op==='buy'?'negotiate':'buy';
+   t.setMode(other);
+   assert.equal(dom('#send-file span').textContent,other==='buy'?'Buy on WhatsApp':'Negotiate on WhatsApp');
+   t.setMode(op);
+   assert.equal(dom('#send-file span').textContent,op==='buy'?'Buy on WhatsApp':'Negotiate on WhatsApp');
  }
  assert.equal(calls.length,36);
  t.quantity.value=0;t.update();await t.shareBtn.onclick();assert.equal(calls.length,36);
@@ -52,6 +58,9 @@ async function exercise(name,source){
   navigator.canShare=()=>true;ctx.fetch=async()=>new Response('<html>log in</html>');
   t.openProduct(t.products[0],'buy');await settle();assert(t.shareBtn.hidden);
   let release;ctx.fetch=url=>url.endsWith('/profile-blue.jpg')?new Promise(resolve=>release=()=>resolve(get(url))):get(url);
+  t.openProduct(t.products[0],'buy');assert.equal(dom('#send-file span').textContent,'Preparing photo…');
+  t.setMode('negotiate');assert.equal(dom('#send-file span').textContent,'Preparing photo…');
+  release();await settle();assert.equal(dom('#send-file span').textContent,'Negotiate on WhatsApp');
   t.openProduct(t.products[0],'buy');t.openProduct(t.products[1],'negotiate');await settle();release();await settle();await t.shareBtn.onclick();
   assert.equal(calls.at(-1).files[0].name,'round-pipes.jpg');
  }
