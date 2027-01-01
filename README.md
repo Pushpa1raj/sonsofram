@@ -17,8 +17,8 @@ Publish the contents of `dist/` on a static HTTPS host. With a Git-based host, c
 
 ## Offline build and checks
 
-From the extracted project root, use Node.js 22 or later to run `node offline/build.cjs` after edits. This regenerates the standalone HTML. Run `node test.cjs` to check file sharing and captions for this catalogue. The tests simulate sharing locally and send no messages.
+From the extracted project root, use Node.js 22 or later to run `node offline/build.cjs` after edits. This regenerates the standalone HTML. Run `node test.cjs` to verify both builds. The tests check the store number, enquiry text, selected options and photo downloads locally without sending messages.
 
 ## WhatsApp
 
-On compatible phones, select Buy or Negotiate, choose options and tap Share photo & message. Select WhatsApp and the shop contact at +91 6203017653. If WhatsApp omits the caption, use Copy message. If the browser cannot share a file, save the product photo, open the store chat and attach the saved photo.
+Select Buy or Negotiate and choose the product options. The green button opens a draft in the store’s WhatsApp chat at +91 62030 17653. Review the draft and tap Send in WhatsApp. To include a photo, use Save photo first and attach it in the chat. Copy message remains available separately.

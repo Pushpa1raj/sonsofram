@@ -154,7 +154,7 @@ dialog[open]{animation:appear .21s ease}
 .stepper svg{width:18px}
 .detail label{font-weight:700;font-size:.9375rem}
 #note{display:block;width:100%;border:1px solid #c8d1dc;border-radius:9px;padding:10px 13px;margin:6px 0 18px;font-size:1rem}
-#send-file{width:100%;min-height:48px}
+#chat{width:100%;min-height:48px;text-align:center}
 .media-actions{justify-content:center;gap:17px;margin-top:6px;flex-wrap:wrap}
 .media-actions>*{gap:6px;font-weight:700;font-size:.89rem;min-height:42px}
 .media-actions svg{width:17px;height:17px}
@@ -329,17 +329,9 @@ dialog[open]{animation:appear .21s ease}
 @media(max-width:359px){.card-ctas .btn.wa svg{display:block}}
 #delivery .media-actions{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin:6px 0}
 #delivery .media-actions>*{justify-content:center;min-height:41px}
-#chat{grid-column:1/-1;border:1px solid #c8d1dc;color:#06653b;border-radius:9px}
-#chat:hover{background:#effaf4}
-#delivery.manual .media-actions{margin:0 0 6px}
-.manual #download,.manual #chat{grid-column:1/-1;min-height:46px;font-size:1rem}
-.manual #download{background:var(--ink);color:#fff;border-radius:9px;margin-bottom:9px}
-.manual #chat{background:var(--wa);color:white;border:none}
-.manual #copy-text{grid-column:1/-1;order:3}
 #copy-field{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px}
-#send-file:disabled,#copy-text:disabled,#chat[aria-disabled=true]{opacity:.56;cursor:default}
+#copy-text:disabled,#chat[aria-disabled=true]{opacity:.56;cursor:default}
 #details-hint{font-size:.875rem}
-#delivery:not(.manual) #chat{display:none}
 @media(max-width:650px){
  .detail{padding-top:16px}
  .detail #item-info{font-size:.94rem;line-height:1.36}
@@ -435,7 +427,6 @@ dialog[open]{animation:appear .21s ease}
 <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16.2 16.2 5 5"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-<symbol id="share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></symbol>
 <symbol id="msg" viewBox="0 0 24 24"><path d="M8 18H6l-4 3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3Z"/><path d="M7 9h10M7 13h6"/></symbol>
 <symbol id="shop" viewBox="0 0 24 24"><path d="m2 9 2.5-6h15L22 9a3.35 3.35 0 0 1-6.67 0 3.35 3.35 0 0 1-6.66 0A3.35 3.35 0 0 1 2 9Zm2 3v9h16v-9M9 21v-6h6v6"/></symbol>
 <symbol id="download-icon" viewBox="0 0 24 24"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
@@ -537,14 +528,13 @@ dialog[open]{animation:appear .21s ease}
 <label for="note" id="details-label">Requirements (optional)</label>
 <input id="note" type="text" maxlength="180" autocomplete="off">
 <div id="delivery">
-<button type="button" class="btn wa" id="send-file" aria-describedby="details-hint" disabled><svg><use href="#whatsapp"/></svg><span>Preparing photo…</span></button>
+<a class="btn wa" id="chat" rel="noreferrer" aria-describedby="details-hint"><svg aria-hidden="true"><use href="#whatsapp"/></svg><span>Buy on WhatsApp</span></a>
 <div class="media-actions">
 <a id="download" download><svg><use href="#download-icon"/></svg><span>Save photo</span></a>
 <button type="button" id="copy-text"><svg><use href="#msg"/></svg><span>Copy message</span></button>
-<a id="chat" target="_blank" rel="noopener noreferrer" aria-describedby="details-hint"><svg><use href="#whatsapp"/></svg>Open store chat</a>
 </div>
 <textarea id="copy-field" rows="4" aria-label="Copy enquiry message" readonly hidden></textarea>
-<p id="details-hint" role="status"></p>
+<p id="details-hint">Review your message in WhatsApp. You can attach a saved photo there.</p>
 </div>
 </div>
 </div>
@@ -643,9 +633,9 @@ $$('[data-show]').forEach(b=>b.addEventListener('click',()=>filter(b.dataset.sho
 draw();
 
 const dialog=$('#item'),quantity=$('#quantity'),note=$('#note');
-const shareBtn=$('#send-file'),chat=$('#chat'),savePhoto=$('#download'),hint=$('#details-hint');
+const chat=$('#chat'),savePhoto=$('#download');
 const copyBtn=$('#copy-text'),copyText=$('#copy-field');
-let selected,mode,file,requestId=0,sharing=false,shareState='loading';
+let selected,mode,copyVersion=0;
 // Options describe a customer's request, not the store's current inventory.
 const measure=(name,values,unit)=>({name,values:values.map(value=>value+' '+unit)});
 const mm=(name,...values)=>measure(name,values,'mm');
@@ -684,7 +674,6 @@ function applyColour(value){
   $('#product-img').alt=active.title+(value?', '+colours[value][0]:'');
   savePhoto.href=photo(asset);
   savePhoto.download=asset+'.jpg';
-  preparePhoto({id:asset});
   update();
 }
 function renderOptions(p){
@@ -714,8 +703,6 @@ function specLines(){
   return details;
 }
 
-const shareHint='Choose WhatsApp, then 62030 17653. Check the photo and caption before sending.';
-const manualHint='Save the photo, open the store chat and attach the saved image to your message.';
 function message(){
   const p=selected,n=Number(quantity.value);
   const count=n+' '+(n===1?p.unit.slice(0,-1):p.unit);
@@ -725,20 +712,17 @@ function message(){
   if(note.value.trim()) lines.push('Details: '+note.value.trim());
   return lines.join('\n');
 }
-function shareLabel(){
-  return shareState==='loading'?'Preparing photo…':mode==='negotiate'?'Negotiate on WhatsApp':'Buy on WhatsApp';
-}
 function update(){
   const ok=quantity.checkValidity();
   $('#less').disabled=Number(quantity.value)<=1;
   $('#more').disabled=Number(quantity.value)>=99999;
   chat.setAttribute('aria-disabled',String(!ok));
   if(ok)chat.href=chatLink(message());else chat.removeAttribute('href');
-  shareBtn.disabled=!file||!ok||sharing;
+  $('#chat span').textContent=mode==='negotiate'?'Negotiate on WhatsApp':'Buy on WhatsApp';
+  ++copyVersion;
   copyBtn.disabled=!ok;
   copyText.hidden=true;
   $('#copy-text span').textContent='Copy message';
-  $('#send-file span').textContent=shareLabel();
   $('#details-label').textContent=mode==='negotiate'?'Size or your offer (optional)':
     'Custom size or notes (optional)';
 }
@@ -758,82 +742,20 @@ quantity.oninput=note.oninput=update;
 chat.onclick=e=>{if(!quantity.reportValidity())e.preventDefault()};
 $$('.intent button').forEach(el=>el.onclick=()=>setMode(el.dataset.mode));
 
-function controls(state,description){
-  shareState=state;
-  shareBtn.hidden=state==='manual';
-  shareBtn.disabled=state!=='ready'||!quantity.checkValidity()||sharing;
-  $('#send-file span').textContent=shareLabel();
-  $('#delivery').classList.toggle('manual',state==='manual');
-  $('#download span').textContent=state==='manual'?'Save product photo':'Save photo';
-  hint.textContent=description;
-}
-// Load the original catalogue bytes before a tap. File sharing needs a fresh user gesture.
-async function productFile(p){
-  let bytes;
-  if(assets[p.id]){
-    const binary=atob(assets[p.id].split(',')[1]);
-    bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
-  }else{
-    const response=await fetch(photo(p.id),{credentials:'same-origin',signal:globalThis.AbortSignal?.timeout?.(10000)});
-    if(!response.ok)throw Error('Photo unavailable');
-    bytes=new Uint8Array(await response.arrayBuffer());
-  }
-  if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)throw Error('Invalid JPEG');
-  return new File([bytes],p.id+'.jpg',{type:'image/jpeg'});
-}
-async function preparePhoto(p){
-  const token=++requestId;
-  file=null;
-  sharing=false;
-  if(typeof navigator.share!=='function'||typeof File!=='function'){
-    controls('manual',manualHint);
-    return;
-  }
-  controls('loading','Preparing your product photo for sharing.');
-  try{
-    const image=await productFile(p);
-    if(token!==requestId)return;
-    if(navigator.canShare&&!navigator.canShare({files:[image]})){
-      controls('manual',manualHint);
-      return;
-    }
-    file=image;
-    controls('ready',shareHint);
-  }catch{
-    if(token===requestId)controls('manual',manualHint);
-  }
-}
-shareBtn.onclick=async()=>{
-  if(!file||sharing||!quantity.reportValidity())return;
-  const token=requestId;
-  sharing=true;
-  shareBtn.disabled=true;
-  try{
-    // No URL is passed, even for the downloadable single-file copy.
-    await navigator.share({files:[file],text:message()});
-    if(token===requestId)hint.textContent='If the caption is missing in WhatsApp, use Copy message and paste it into the chat.';
-  }catch(err){
-    if(token!==requestId)return;
-    if(err.name==='AbortError')hint.textContent=shareHint;
-    else controls('manual','Sharing is unavailable here. '+manualHint);
-  }finally{
-    if(token===requestId){sharing=false;shareBtn.disabled=!quantity.checkValidity()}
-  }
-};
 copyBtn.onclick=async()=>{
   if(!quantity.reportValidity())return;
-  const token=requestId,caption=message();
+  const token=copyVersion,caption=message();
   try{
     await navigator.clipboard.writeText(caption);
-    if(token===requestId&&caption===message())$('#copy-text span').textContent='Message copied';
+    if(token===copyVersion&&caption===message())$('#copy-text span').textContent='Message copied';
   }catch{
-    if(token!==requestId||caption!==message())return;
+    if(token!==copyVersion||caption!==message())return;
     copyText.value=caption;
     copyText.hidden=false;
     copyText.focus();copyText.select();
   }
 };
-dialog.addEventListener('close',()=>{++requestId;file=null;sharing=false});
+dialog.addEventListener('close',()=>{++copyVersion});
 
 function openProduct(p,action){
   selected=p;

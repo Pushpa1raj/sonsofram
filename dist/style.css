@@ -144,7 +144,7 @@ dialog[open]{animation:appear .21s ease}
 .stepper svg{width:18px}
 .detail label{font-weight:700;font-size:.9375rem}
 #note{display:block;width:100%;border:1px solid #c8d1dc;border-radius:9px;padding:10px 13px;margin:6px 0 18px;font-size:1rem}
-#send-file{width:100%;min-height:48px}
+#chat{width:100%;min-height:48px;text-align:center}
 .media-actions{justify-content:center;gap:17px;margin-top:6px;flex-wrap:wrap}
 .media-actions>*{gap:6px;font-weight:700;font-size:.89rem;min-height:42px}
 .media-actions svg{width:17px;height:17px}

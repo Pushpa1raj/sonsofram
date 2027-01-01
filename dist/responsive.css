@@ -168,17 +168,9 @@
 @media(max-width:359px){.card-ctas .btn.wa svg{display:block}}
 #delivery .media-actions{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin:6px 0}
 #delivery .media-actions>*{justify-content:center;min-height:41px}
-#chat{grid-column:1/-1;border:1px solid #c8d1dc;color:#06653b;border-radius:9px}
-#chat:hover{background:#effaf4}
-#delivery.manual .media-actions{margin:0 0 6px}
-.manual #download,.manual #chat{grid-column:1/-1;min-height:46px;font-size:1rem}
-.manual #download{background:var(--ink);color:#fff;border-radius:9px;margin-bottom:9px}
-.manual #chat{background:var(--wa);color:white;border:none}
-.manual #copy-text{grid-column:1/-1;order:3}
 #copy-field{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px}
-#send-file:disabled,#copy-text:disabled,#chat[aria-disabled=true]{opacity:.56;cursor:default}
+#copy-text:disabled,#chat[aria-disabled=true]{opacity:.56;cursor:default}
 #details-hint{font-size:.875rem}
-#delivery:not(.manual) #chat{display:none}
 @media(max-width:650px){
  .detail{padding-top:16px}
  .detail #item-info{font-size:.94rem;line-height:1.36}

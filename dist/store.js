@@ -92,9 +92,9 @@ $$('[data-show]').forEach(b=>b.addEventListener('click',()=>filter(b.dataset.sho
 draw();
 
 const dialog=$('#item'),quantity=$('#quantity'),note=$('#note');
-const shareBtn=$('#send-file'),chat=$('#chat'),savePhoto=$('#download'),hint=$('#details-hint');
+const chat=$('#chat'),savePhoto=$('#download');
 const copyBtn=$('#copy-text'),copyText=$('#copy-field');
-let selected,mode,file,requestId=0,sharing=false,shareState='loading';
+let selected,mode,copyVersion=0;
 // Options describe a customer's request, not the store's current inventory.
 const measure=(name,values,unit)=>({name,values:values.map(value=>value+' '+unit)});
 const mm=(name,...values)=>measure(name,values,'mm');
@@ -133,7 +133,6 @@ function applyColour(value){
   $('#product-img').alt=active.title+(value?', '+colours[value][0]:'');
   savePhoto.href=photo(asset);
   savePhoto.download=asset+'.jpg';
-  preparePhoto({id:asset});
   update();
 }
 function renderOptions(p){
@@ -163,8 +162,6 @@ function specLines(){
   return details;
 }
 
-const shareHint='Choose WhatsApp, then 62030 17653. Check the photo and caption before sending.';
-const manualHint='Save the photo, open the store chat and attach the saved image to your message.';
 function message(){
   const p=selected,n=Number(quantity.value);
   const count=n+' '+(n===1?p.unit.slice(0,-1):p.unit);
@@ -174,20 +171,17 @@ function message(){
   if(note.value.trim()) lines.push('Details: '+note.value.trim());
   return lines.join('\n');
 }
-function shareLabel(){
-  return shareState==='loading'?'Preparing photo…':mode==='negotiate'?'Negotiate on WhatsApp':'Buy on WhatsApp';
-}
 function update(){
   const ok=quantity.checkValidity();
   $('#less').disabled=Number(quantity.value)<=1;
   $('#more').disabled=Number(quantity.value)>=99999;
   chat.setAttribute('aria-disabled',String(!ok));
   if(ok)chat.href=chatLink(message());else chat.removeAttribute('href');
-  shareBtn.disabled=!file||!ok||sharing;
+  $('#chat span').textContent=mode==='negotiate'?'Negotiate on WhatsApp':'Buy on WhatsApp';
+  ++copyVersion;
   copyBtn.disabled=!ok;
   copyText.hidden=true;
   $('#copy-text span').textContent='Copy message';
-  $('#send-file span').textContent=shareLabel();
   $('#details-label').textContent=mode==='negotiate'?'Size or your offer (optional)':
     'Custom size or notes (optional)';
 }
@@ -207,82 +201,20 @@ quantity.oninput=note.oninput=update;
 chat.onclick=e=>{if(!quantity.reportValidity())e.preventDefault()};
 $$('.intent button').forEach(el=>el.onclick=()=>setMode(el.dataset.mode));
 
-function controls(state,description){
-  shareState=state;
-  shareBtn.hidden=state==='manual';
-  shareBtn.disabled=state!=='ready'||!quantity.checkValidity()||sharing;
-  $('#send-file span').textContent=shareLabel();
-  $('#delivery').classList.toggle('manual',state==='manual');
-  $('#download span').textContent=state==='manual'?'Save product photo':'Save photo';
-  hint.textContent=description;
-}
-// Load the original catalogue bytes before a tap. File sharing needs a fresh user gesture.
-async function productFile(p){
-  let bytes;
-  if(assets[p.id]){
-    const binary=atob(assets[p.id].split(',')[1]);
-    bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
-  }else{
-    const response=await fetch(photo(p.id),{credentials:'same-origin',signal:globalThis.AbortSignal?.timeout?.(10000)});
-    if(!response.ok)throw Error('Photo unavailable');
-    bytes=new Uint8Array(await response.arrayBuffer());
-  }
-  if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)throw Error('Invalid JPEG');
-  return new File([bytes],p.id+'.jpg',{type:'image/jpeg'});
-}
-async function preparePhoto(p){
-  const token=++requestId;
-  file=null;
-  sharing=false;
-  if(typeof navigator.share!=='function'||typeof File!=='function'){
-    controls('manual',manualHint);
-    return;
-  }
-  controls('loading','Preparing your product photo for sharing.');
-  try{
-    const image=await productFile(p);
-    if(token!==requestId)return;
-    if(navigator.canShare&&!navigator.canShare({files:[image]})){
-      controls('manual',manualHint);
-      return;
-    }
-    file=image;
-    controls('ready',shareHint);
-  }catch{
-    if(token===requestId)controls('manual',manualHint);
-  }
-}
-shareBtn.onclick=async()=>{
-  if(!file||sharing||!quantity.reportValidity())return;
-  const token=requestId;
-  sharing=true;
-  shareBtn.disabled=true;
-  try{
-    // No URL is passed, even for the downloadable single-file copy.
-    await navigator.share({files:[file],text:message()});
-    if(token===requestId)hint.textContent='If the caption is missing in WhatsApp, use Copy message and paste it into the chat.';
-  }catch(err){
-    if(token!==requestId)return;
-    if(err.name==='AbortError')hint.textContent=shareHint;
-    else controls('manual','Sharing is unavailable here. '+manualHint);
-  }finally{
-    if(token===requestId){sharing=false;shareBtn.disabled=!quantity.checkValidity()}
-  }
-};
 copyBtn.onclick=async()=>{
   if(!quantity.reportValidity())return;
-  const token=requestId,caption=message();
+  const token=copyVersion,caption=message();
   try{
     await navigator.clipboard.writeText(caption);
-    if(token===requestId&&caption===message())$('#copy-text span').textContent='Message copied';
+    if(token===copyVersion&&caption===message())$('#copy-text span').textContent='Message copied';
   }catch{
-    if(token!==requestId||caption!==message())return;
+    if(token!==copyVersion||caption!==message())return;
     copyText.value=caption;
     copyText.hidden=false;
     copyText.focus();copyText.select();
   }
 };
-dialog.addEventListener('close',()=>{++requestId;file=null;sharing=false});
+dialog.addEventListener('close',()=>{++copyVersion});
 
 function openProduct(p,action){
   selected=p;
