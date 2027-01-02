@@ -18,10 +18,10 @@ async function exercise(name, html, source) {
     reportValidity(){ return this.checkValidity() }
   };
   const modes = ['buy','negotiate'].map(mode=>({ ...dom(mode), dataset:{mode} }));
-  let copied;
+  let copied, copyCalls=0;
   const navigator = {
     share(){ assert.fail('The store link must never launch the system share sheet') },
-    clipboard:{ async writeText(text){ copied=text } }
+    clipboard:{ async writeText(text){ copied=text; ++copyCalls } }
   };
   const ctx = vm.createContext({document:{
     querySelector:dom, querySelectorAll:sel=>sel==='.intent button'?modes:[]
@@ -41,6 +41,8 @@ async function exercise(name, html, source) {
     assert(msg.includes(mode==='buy'?'I would like to buy':'best price'));
     return msg;
   }
+  const origin = 'https://sonsofram.tripathipushpraj59.workers.dev';
+  const links = new Set();
   let cases = 0;
   for(const product of t.products) for(const op of ['buy','negotiate']) {
     for(const colour of t.availableColours[product.id]||['']) {
@@ -50,6 +52,17 @@ async function exercise(name, html, source) {
       if(colour) t.applyColour(colour);
       const id = (!colour||colour==='silver') ? product.id :
         (product.id==='tile-sheets'?'tile-':'profile-')+colour;
+      const link = origin + '/p/' + id + '/';
+      const preview = fs.readFileSync('dist/p/' + id + '/index.html','utf8');
+      const head = preview.split('</head>')[0];
+      const title = product.title + (colour?' — '+t.colours[colour][0]:'');
+      assert(head.includes('data-preview="' + product.id + '" data-colour="' + colour + '"'));
+      assert(head.includes('property="og:title" content="' + title + '"'));
+      assert(head.includes('property="og:url" content="' + link + '"'));
+      assert(head.includes('property="og:image" content="' + origin + '/assets/' + id + '.jpg"'));
+      assert(head.includes('property="og:image:type" content="image/jpeg"'));
+      assert(!preview.match(/(?:src|srcset|href)="(?:assets\/|store\.js|style\.css|responsive\.css)/));
+      links.add(link);
       assert.equal(t.savePhoto.download,id+'.jpg');
       const path = 'assets/'+id+'.jpg';
       const image = fs.readFileSync('dist/'+path);
@@ -63,19 +76,25 @@ async function exercise(name, html, source) {
       t.note.value='Blue & red + ₹250 #1, 15% छूट?';
       t.note.oninput();
       const msg = checkChat(op);
+      assert.deepEqual(msg.match(/https?:\/\/\S+/g),[link]);
+      assert.equal(copyCalls,cases,'Only the separate Copy message button may write to the clipboard');
+      assert(!t.chat.href.includes('data:image/'));
       assert(msg.includes(product.title) && msg.includes('Quantity: 7 '+product.unit) && msg.includes(t.note.value));
       if(colour) assert(msg.includes('Colour: '+t.colours[colour][0]));
       for(const field of sizes) assert(msg.includes(field.name+': '+field.values.at(-1)));
       await t.copyBtn.onclick();
       assert.equal(copied,msg);
       modes[op==='buy'?1:0].onclick();
-      assert(checkChat(op==='buy'?'negotiate':'buy').includes(t.note.value));
+      const other = checkChat(op==='buy'?'negotiate':'buy');
+      assert(other.includes(t.note.value) && other.includes(link));
       modes[op==='buy'?0:1].onclick();
       assert.equal(checkChat(op),msg);
       cases++;
     }
   }
   assert.equal(cases,36);
+  assert.equal(links.size,18);
+  assert.equal(cases,2*links.size);
   for(const bad of ['',0,-1,1.5,100000]){
     t.quantity.value=bad;
     t.quantity.oninput();
@@ -91,11 +110,28 @@ async function exercise(name, html, source) {
   t.quantity.value=5;
   t.quantity.oninput();
   const draft = checkChat('buy');
+  assert(draft.includes(origin+'/p/profile-green/'));
+  assert(!draft.includes('profile-blue'));
+  assert.doesNotMatch(source, /ClipboardItem|clipboard\.write\(/);
   assert(draft.endsWith('Quantity: 5 sheets\nColour: Forest green\nLength: 18 ft\nWidth: 3.5 ft\nThickness: 0.4 mm'));
   delete navigator.clipboard;
   await t.copyBtn.onclick();
   assert(!t.copyText.hidden && t.copyText.value===draft);
-  console.log(name+' passed '+cases+' direct WhatsApp links, tab switches, photo downloads, validation and copy fallback.');
+  if(name==='hosted'){
+    for (const link of links) {
+      const page = fs.readFileSync('dist'+new URL(link).pathname+'index.html','utf8');
+      const [,preview,colour] = page.match(/data-preview="([^"]+)" data-colour="([^"]*)"/);
+      ctx.document.documentElement = {dataset:{preview,colour}};
+      const extra = source.slice(source.indexOf('const shared=document.documentElement.dataset;'));
+      vm.runInContext('{'+extra+'}',ctx);
+      const product = t.products.find(p=>p.id===preview);
+      assert.equal(dom('#item-name').textContent,product.title);
+      assert.equal(dom('#finish').textContent,colour?t.colours[colour][0]:'');
+      assert.equal(dom('#product-img').src,'/assets/'+link.split('/').at(-2)+'.jpg');
+      assert(checkChat('buy').includes(link));
+    }
+  }
+  console.log(name+' passed '+cases+' direct chats, '+links.size+' preview pages, tab switches, photo downloads, validation and copy fallback.');
 }
 (async()=>{
   await exercise('hosted',fs.readFileSync('dist/index.html','utf8'),fs.readFileSync('dist/store.js','utf8'));

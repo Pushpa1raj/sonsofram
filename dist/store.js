@@ -4,7 +4,7 @@ const $$ = selector => Array.from(document.querySelectorAll(selector));
 const shopNumber = '916203017653';
 const chatLink = text => 'https://wa.me/' + shopNumber + '?text=' + encodeURIComponent(text);
 const assets = {};
-const photo = id => assets[id] || 'assets/' + id + '.jpg';
+const photo = id => assets[id] || (document.documentElement?.dataset.preview ? '/assets/' : 'assets/') + id + '.jpg';
 const products = [
   {id:'colour-sheets',title:'Colour Coated Sheets',cat:'sheets',sub:'Profile roofing sheets',unit:'sheets',note:'Blue, 10 ft long, 0.5 mm thick',info:'Choose a colour and share your roof measurements. Ask about the available coating, thickness and length.',terms:'coloured color blue green red tin shed chadar kamdhenu colour max'},
   {id:'round-pipes',title:'Round Metal Pipes',cat:'pipes',sub:'Round steel tubes',unit:'pipes',note:'2 inch diameter, 6 m long',info:'For a round pipe quote, tell us the outer diameter, wall thickness and length you need.',terms:'gi ms round steel metal pipe galvanised galvanized loha tube kamdhenu'},
@@ -19,6 +19,22 @@ const products = [
   {id:'angles',title:'MS Angles',cat:'more',sub:'L-shaped steel sections',unit:'pieces',note:'40 × 40 mm, 5 mm thick',info:'For an angle quote, specify the leg dimensions, thickness and length for each piece.',terms:'steel angles patti accessories iron structural mild section angle ms'},
   {id:'screws',title:'Roofing Screws',cat:'more',sub:'Self-drilling fasteners',unit:'pieces',note:'25 mm with washers',info:'Tell us what you are fixing the sheet to and the screw length you need. Ask about washers and pack sizes.',terms:'accessories screw washer fitting fastener bolts'}
 ];
+const colours={
+  blue:['Royal blue','#1659c5'],red:['Brick red','#c02e23'],
+  green:['Forest green','#176541'],grey:['Charcoal grey','#454950'],
+  silver:['Natural silver','#c1cbd9']
+};
+const coatings=['blue','red','green','grey'];
+const availableColours={'colour-sheets':coatings,'tile-sheets':['red','blue','green','grey'],'gc-sheets':['silver']};
+// Each public link identifies only a catalogue photo. Customer details stay in the draft.
+const previewRoot='https://sonsofram.tripathipushpraj59.workers.dev/p/';
+function productAsset(p,colour){
+  if(!colour||colour==='silver')return p.id;
+  return (p.id==='tile-sheets'?'tile-':'profile-')+colour;
+}
+function productLink(p,colour){
+  return previewRoot+productAsset(p,colour)+'/';
+}
 const types={sheets:'Roofing Sheets',pipes:'Metal Pipes',bars:'Steel Bars',more:'Accessories'};
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const menu=$('#menu'),nav=$('#nav'),desktop=matchMedia('(min-width:841px)');
@@ -115,18 +131,11 @@ const specs={
   'angles':[section('25x25','30x30','35x35','40x40','50x50','65x65','75x75'),mm('Thickness',3,4,5,6,8,10),pipeLength],
   'screws':[mm('Length',20,25,35,45,55,65,75,90,100)]
 };
-const colours={
-  blue:['Royal blue','#1659c5'],red:['Brick red','#c02e23'],
-  green:['Forest green','#176541'],grey:['Charcoal grey','#454950'],
-  silver:['Natural silver','#c1cbd9']
-};
-const coatings=['blue','red','green','grey'];
-const availableColours={'colour-sheets':coatings,'tile-sheets':['red','blue','green','grey'],'gc-sheets':['silver']};
 let colour='',choices={};
 function applyColour(value){
   colour=value;
   const active=selected;
-  const asset=(!value||value==='silver')?active.id:(active.id==='tile-sheets'?'tile-':'profile-')+value;
+  const asset=productAsset(active,value);
   $('#finish').textContent=value?colours[value][0]:'';
   $$('.swatches button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.colour===value)));
   $('#product-img').src=photo(asset);
@@ -135,7 +144,7 @@ function applyColour(value){
   savePhoto.download=asset+'.jpg';
   update();
 }
-function renderOptions(p){
+function renderOptions(p,initialColour){
   const palette=availableColours[p.id]||[];
   $('.swatch-row').hidden=!palette.length;
   $('.swatches').innerHTML=palette.map(c=>'<button type="button" title="'+colours[c][0]+'" aria-label="'+colours[c][0]+'" data-colour="'+c+'" style="--swatch:'+colours[c][1]+'"><span></span></button>').join('');
@@ -143,7 +152,7 @@ function renderOptions(p){
   const dimensions=specs[p.id]||[];
   $('#dimensions').innerHTML=dimensions.map((spec,i)=>'<label><span>'+spec.name+'</span><select data-field="'+i+'"><option value="">Any</option>'+spec.values.map(v=>'<option>'+v+'</option>').join('')+'</select></label>').join('');
   $('#dimensions').classList.toggle('wide',p.id==='rectangular-pipes'||p.id==='angles');
-  applyColour(palette[0]||'');
+  applyColour(palette.includes(initialColour)?initialColour:palette[0]||'');
 }
 $('.swatches').onclick=event=>{
   const b=event.target.closest('[data-colour]');
@@ -167,6 +176,7 @@ function message(){
   const count=n+' '+(n===1?p.unit.slice(0,-1):p.unit);
   const lines=['Namaste Sons of Ram Industries,',
     mode==='buy'?'I would like to buy '+p.title+'. Please confirm availability and the total price.':'Can you offer your best price for '+p.title+'?',
+    productLink(p,colour),'',
     'Quantity: '+count,...specLines()];
   if(note.value.trim()) lines.push('Details: '+note.value.trim());
   return lines.join('\n');
@@ -216,7 +226,7 @@ copyBtn.onclick=async()=>{
 };
 dialog.addEventListener('close',()=>{++copyVersion});
 
-function openProduct(p,action){
+function openProduct(p,action,initialColour){
   selected=p;
   $('#item-name').textContent=p.title;
   $('#item-class').textContent=types[p.cat];
@@ -224,7 +234,7 @@ function openProduct(p,action){
   $('#quantity-label').textContent='Quantity ('+p.unit+')';
   quantity.value='1';note.value='';
   mode=action;
-  renderOptions(p);
+  renderOptions(p,initialColour);
   setMode(action);
   dialog.showModal();
   dialog.scrollTop=0;
@@ -240,3 +250,17 @@ dialog.addEventListener('click',e=>{
   const b=dialog.getBoundingClientRect();
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
 });
+
+// Shared product pages use the same popup and controls as the main catalogue.
+const shared=document.documentElement.dataset;
+if(shared.preview){
+  const product=products.find(p=>p.id===shared.preview);
+  if(product){
+    openProduct(product,'buy',shared.colour);
+    dialog.addEventListener('close',()=>{
+      history.replaceState(null,'','/#products');
+      document.title=shared.catalogueTitle;
+      $('#products').scrollIntoView({behavior:'instant'});
+    },{once:true});
+  }
+}
